@@ -77,8 +77,8 @@ cd ../frontend && npm install && npm run dev    # http://localhost:5173
 
 ```bash
 cd backend
-npm test           # vienetų testai (tinklelis, rezultatų validacija, amžiaus grupės)
-npm run test:int   # integraciniai testai (reikia veikiančių MongoDB ir Redis)
+npm test            # vienetų testai (tinklelis, rezultatų validacija, amžiaus grupės)
+npm run test:int    # integraciniai testai (reikia veikiančių MongoDB ir Redis)
 ```
 
 ## Projekto struktūra
