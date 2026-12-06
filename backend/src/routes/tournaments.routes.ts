@@ -5,6 +5,7 @@ import { TOURNAMENT_STATUSES } from '../models/Tournament';
 import { objectId, paged, pagination, parse } from '../lib/validate';
 import { authenticate, optionalAuth, viewerOf } from '../middleware/auth';
 import * as tournaments from '../services/tournament.service';
+import { cached, hashKey, sendCached } from '../lib/cache';
 
 export const tournamentsRouter = Router();
 
@@ -23,8 +24,17 @@ const listSchema = pagination.extend({
 
 tournamentsRouter.get('/', optionalAuth, async (req, res) => {
   const q = parse(listSchema, req.query);
-  const { items, total } = await tournaments.listTournaments(q, viewerOf(req));
-  res.json(paged(items, total, q.page, q.limit));
+  const load = async () => {
+    const { items, total } = await tournaments.listTournaments(q, viewerOf(req));
+    return paged(items, total, q.page, q.limit);
+  };
+  // Viešas sąrašas vienodas visiems – saugomas cache 30 s; „mano turnyrai“ – ne
+  if (q.mine) {
+    res.setHeader('X-Cache', 'BYPASS');
+    res.json(await load());
+    return;
+  }
+  sendCached(res, await cached(`tournaments:list:${hashKey(q)}`, 30, ['tournaments:list'], load));
 });
 
 const prizeSchema = z.object({
@@ -130,7 +140,7 @@ tournamentsRouter.post('/:id/bracket', authenticate, async (req, res) => {
 });
 
 tournamentsRouter.get('/:id/bracket', optionalAuth, async (req, res) => {
-  res.json(await tournaments.getBracket(String(req.params.id), viewerOf(req)));
+  sendCached(res, await tournaments.getBracket(String(req.params.id), viewerOf(req)));
 });
 
 // --- skelbimai ir moderavimo žurnalas

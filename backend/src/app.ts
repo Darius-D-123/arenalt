@@ -15,6 +15,7 @@ import { tournamentsRouter } from './routes/tournaments.routes';
 import { matchesRouter } from './routes/matches.routes';
 import { commentsRouter } from './routes/comments.routes';
 import { meRouter } from './routes/me.routes';
+import { leaderboardsRouter, statsRouter } from './routes/leaderboards.routes';
 
 export function createApp() {
   const app = express();
@@ -38,6 +39,8 @@ export function createApp() {
   v1.use('/matches', matchesRouter);
   v1.use('/comments', commentsRouter);
   v1.use('/me', meRouter);
+  v1.use('/leaderboards', leaderboardsRouter);
+  v1.use('/stats', statsRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

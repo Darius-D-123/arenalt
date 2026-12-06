@@ -7,6 +7,7 @@ import { connectElastic } from './db/elastic';
 import { logger } from './lib/logger';
 import { syncMongoIndexes } from './models';
 import { applyJsonSchemaValidators } from './models/validators';
+import { registerCacheSubscriber } from './subscribers/cache.subscriber';
 
 async function main() {
   await connectMongo();
@@ -15,6 +16,8 @@ async function main() {
   await connectRedis();
   await connectClickHouse();
   await connectElastic();
+
+  registerCacheSubscriber();
 
   const app = createApp();
   const server = app.listen(config.port, () => {

@@ -6,6 +6,7 @@ o žiūrovai seka, komentuoja ir ieško. Projektas kuriamas dalimis (žr. `CHANG
 - Reikalavimai: [`docs/requirements.md`](docs/requirements.md)
 - Architektūra: [`docs/architecture.md`](docs/architecture.md)
 - Duomenų modelis: [`docs/data-model.md`](docs/data-model.md)
+- Redis: [`docs/redis.md`](docs/redis.md)
 
 ## Technologijos
 

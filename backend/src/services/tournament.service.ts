@@ -20,6 +20,7 @@ import { publish } from '../lib/events';
 import { withLock } from '../lib/lock';
 import { withTransaction } from '../lib/transaction';
 import { buildBracket } from '../lib/bracket';
+import { cached } from '../lib/cache';
 import { canComment, canView, isAdmin, isOrganizer, isModerator, isParticipant, isStaff, type Viewer } from './access';
 import { notify, notifyFollowers } from './notification.service';
 import { escapeRegex } from './user.service';
@@ -538,12 +539,17 @@ export async function generateBracket(viewer: Viewer, id: string, seeding: 'rand
   );
   publish({ type: 'bracket.generated', actorId: viewer.id, entityType: 'tournament', entityId: t.id, ...eventBase(t), data: { teams: result.teams } });
   publish({ type: 'tournament.status_changed', actorId: viewer.id, entityType: 'tournament', entityId: t.id, ...eventBase(t), data: { from: t.status, to: 'in_progress' } });
-  return getBracket(t.id, viewer);
+  return (await getBracket(t.id, viewer)).value;
 }
 
+/** Tinklelis: teisės tikrinamos visada, o pats tinklelis saugomas Redis cache (žyma tournament:<id>) */
 export async function getBracket(id: string, viewer: Viewer) {
   const t = await loadTournament(id);
   if (!(await canView(t, viewer))) throw notFound('Turnyras');
+  return cached(`bracket:${t.id}`, 300, [`tournament:${t.id}`], () => buildBracketView(t));
+}
+
+async function buildBracketView(t: TournamentDoc) {
   const matches = await Match.find({ tournament: t._id })
     .select('-reports')
     .populate('teamA teamB winner', 'name tag slug')

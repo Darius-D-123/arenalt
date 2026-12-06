@@ -2,6 +2,17 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [0.5.0] – Redis cache ir lyderių lentelės
+
+### Pridėta
+- Cache su žymomis (`lib/cache.ts`): `GET /games`, `GET /tournaments`, `GET /tournaments/:id/bracket`,
+  `GET /leaderboards/:game`, `GET /stats/overview`. Antraštė `X-Cache: HIT/MISS`.
+- Automatinis cache išvalymas pagal domeno įvykius (`subscribers/cache.subscriber.ts`).
+- Lyderių lentelės kiekvienam žaidimui (Redis sorted set): `GET /leaderboards/:game?type=teams|players`.
+- Platformos suvestinė `GET /stats/overview`.
+- `POST /admin/leaderboards/rebuild` – lentelių perskaičiavimas iš MongoDB.
+- `docs/redis.md` – visų Redis raktų aprašas.
+
 ## [0.4.0] – Pagrindinis funkcionalumas
 
 ### Pridėta

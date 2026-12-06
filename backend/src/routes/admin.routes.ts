@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { idParam, paged, pagination, parse } from '../lib/validate';
 import { authenticate, requireAdmin } from '../middleware/auth';
 import * as users from '../services/user.service';
+import { rebuildLeaderboards } from '../services/leaderboard.service';
+import { invalidateTags } from '../lib/cache';
 
 export const adminRouter = Router();
 
@@ -19,4 +21,11 @@ adminRouter.patch('/users/:id/block', async (req, res) => {
   const { id } = parse(idParam, req.params);
   const { blocked } = parse(z.object({ blocked: z.boolean() }), req.body);
   res.json(await users.setBlocked(id, blocked));
+});
+
+/** Lyderių lentelių perskaičiavimas iš MongoDB (jei Redis duomenys buvo prarasti) */
+adminRouter.post('/leaderboards/rebuild', async (_req, res) => {
+  await rebuildLeaderboards();
+  await invalidateTags('stats');
+  res.json({ ok: true });
 });

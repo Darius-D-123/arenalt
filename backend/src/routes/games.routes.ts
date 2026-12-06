@@ -3,11 +3,13 @@ import { z } from 'zod';
 import { idParam, parse } from '../lib/validate';
 import { authenticate, requireAdmin } from '../middleware/auth';
 import * as games from '../services/game.service';
+import { cached, sendCached } from '../lib/cache';
 
 export const gamesRouter = Router();
 
+// Žaidimų katalogas keičiasi retai – cache 1 val., išvaloma pasikeitus žaidimui
 gamesRouter.get('/', async (_req, res) => {
-  res.json(await games.listGames());
+  sendCached(res, await cached('games:list', 3600, ['games'], () => games.listGames()));
 });
 
 gamesRouter.get('/:slug', async (req, res) => {
