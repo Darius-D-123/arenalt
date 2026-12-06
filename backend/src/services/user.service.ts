@@ -5,7 +5,7 @@ import { publish } from '../lib/events';
 import { revokeAllSessions } from './auth.service';
 
 export async function getMe(userId: string) {
-  const user = await User.findById(userId).populate('gameAccounts.game', 'name slug').lean({ virtuals: true });
+  const user = await User.findById(userId).populate('gameAccounts.game', 'name slug').lean();
   if (!user) throw notFound('Vartotojas');
   const teams = await Team.find({ 'members.user': userId })
     .select('name tag slug game captain members region')

@@ -31,7 +31,7 @@ export async function collectUserData(userId: string) {
     Tournament.find({ $or: [{ organizer: userId }, { moderators: userId }] })
       .populate('game', 'name slug')
       .sort({ createdAt: -1 })
-      .lean({ virtuals: true }),
+      .lean(),
     Registration.find({ 'roster.user': userId })
       .populate('tournament', 'name slug status startsAt')
       .populate('team', 'name tag slug')

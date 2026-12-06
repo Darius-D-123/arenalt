@@ -26,6 +26,12 @@ import { notify, notifyFollowers } from './notification.service';
 import { escapeRegex } from './user.service';
 
 const isObjectId = (s: string) => /^[0-9a-f]{24}$/i.test(s);
+
+/** Prizinis fondas (lean() užklausos virtualių laukų neturi, todėl skaičiuojame patys) */
+const withPrizePool = <T extends { prizes?: { amount?: number }[] }>(t: T) => ({
+  ...t,
+  prizePoolTotal: (t.prizes ?? []).reduce((sum, p) => sum + (p.amount ?? 0), 0),
+});
 const newInviteCode = () => crypto.randomBytes(4).toString('hex').toUpperCase();
 
 export async function loadTournament(slugOrId: string): Promise<TournamentDoc> {
@@ -154,10 +160,10 @@ export async function listTournaments(
       .sort(sorts[filter.sort ?? '-startsAt'] ?? { startsAt: -1 })
       .skip((filter.page - 1) * filter.limit)
       .limit(filter.limit)
-      .lean({ virtuals: true }),
+      .lean(),
     Tournament.countDocuments(query),
   ]);
-  return { items, total };
+  return { items: items.map(withPrizePool), total };
 }
 
 export async function getTournamentDetails(slugOrId: string, viewer: Viewer, code?: string) {
@@ -171,7 +177,7 @@ export async function getTournamentDetails(slugOrId: string, viewer: Viewer, cod
     .populate('moderators', 'username')
     .populate('winner', 'name tag slug')
     .populate('standings.team', 'name tag slug')
-    .lean({ virtuals: true });
+    .lean();
   if (!t) throw notFound('Turnyras');
 
   const staff = isStaff(base, viewer);
@@ -188,7 +194,7 @@ export async function getTournamentDetails(slugOrId: string, viewer: Viewer, cod
   await Tournament.updateOne({ _id: base._id }, { $inc: { 'counters.views': 1 } });
   publish({ type: 'tournament.viewed', actorId: viewer.id, entityType: 'tournament', entityId: base.id, ...eventBase(base) });
 
-  const { inviteCode, ...publicPart } = t;
+  const { inviteCode, ...publicPart } = withPrizePool(t);
   return {
     ...publicPart,
     ...(staff ? { inviteCode } : {}),

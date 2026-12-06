@@ -2,6 +2,22 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [0.9.0] – Klientinė dalis (frontend)
+
+### Pridėta
+- React 19 + Vite + React Router + Recharts vartotojo sąsaja lietuvių kalba (tamsi tema).
+- Puslapiai: pradžia (suvestinė, vykstantys ir atidaryti turnyrai), prisijungimas ir registracija, turnyrų sąrašas
+  su filtrais ir kūrimo forma, turnyro puslapis (apžvalga, komandos, tinklelis, komentarai, valdymas organizatoriui),
+  mačo puslapis (rezultatų pranešimas, ginčo sprendimas, komentarai), komandos (sąrašas, kūrimas, nariai, kvietimai),
+  lyderių lentelės, paieška su paryškinimu ir faktais, profilis (žaidimų paskyros, kvietimai, ZIP archyvas),
+  vieši profiliai, pranešimai, raportai administratoriui (grafikai, lentelės, šilumos žemėlapis).
+- Paieškos laukas su automatiniu užbaigimu; heartbeat kas 60 s ir puslapių peržiūrų siuntimas analitikai.
+- Automatinis prieigos rakto atnaujinimas gavus 401.
+
+### Pataisyta
+- Prizinis fondas skaičiuojamas serveryje (lean() užklausos neturi virtualių laukų).
+- Paieškos paryškinimas naudoja `encoder: html`, todėl `<mark>` saugiai rodomas naršyklėje.
+
 ## [0.8.0] – Duomenų archyvas ir API dokumentacija
 
 ### Pridėta

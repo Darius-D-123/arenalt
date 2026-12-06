@@ -126,7 +126,7 @@ export async function recreateIndices() {
 // ------------------------------------------------------------ dokumentai
 
 async function tournamentDoc(id: string) {
-  const t = await Tournament.findById(id).populate('game', 'name slug').populate('organizer', 'username').lean({ virtuals: true });
+  const t = await Tournament.findById(id).populate('game', 'name slug').populate('organizer', 'username').lean();
   if (!t) return null;
   const game = t.game as unknown as { _id: unknown; name: string; slug: string };
   return {
@@ -332,6 +332,8 @@ function toFacets(aggs?: Record<string, estypes.AggregationsAggregate>) {
 const totalOf = (t: estypes.SearchTotalHits | number | undefined) => (typeof t === 'number' ? t : t?.value ?? 0);
 
 const highlight: estypes.SearchHighlight = {
+  // encoder: html – originalus tekstas užkoduojamas, todėl <mark> galima saugiai rodyti naršyklėje
+  encoder: 'html',
   pre_tags: ['<mark>'],
   post_tags: ['</mark>'],
   fields: { name: {}, description: { fragment_size: 120, number_of_fragments: 1 }, bio: {}, members: {}, nicknames: {} },
