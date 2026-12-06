@@ -47,7 +47,18 @@ const userSchema = new Schema(
     isBlocked: { type: Boolean, default: false },
     lastLoginAt: { type: Date },
   },
-  baseOptions,
+  {
+    ...baseOptions,
+    // Slaptažodžio maiša niekada negrąžinama per API
+    toJSON: {
+      virtuals: true,
+      versionKey: false,
+      transform: (_doc: unknown, ret: Record<string, unknown>) => {
+        delete ret.passwordHash;
+        return ret;
+      },
+    },
+  },
 );
 
 userSchema.index({ 'gameAccounts.game': 1 });

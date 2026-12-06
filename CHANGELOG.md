@@ -2,6 +2,18 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [0.3.0] – Autentifikacija ir vartotojai
+
+### Pridėta
+- Registracija ir prisijungimas (`/api/v1/auth/register`, `/login`, `/refresh`, `/logout`).
+- JWT prieigos raktas + atnaujinimo raktas su rotacija; sesijos saugomos Redis (`session:<sid>`, `user:sessions:<userId>`),
+  todėl atsijungus ar užblokavus vartotoją raktas iškart nustoja galioti.
+- Prisijungimo ir registracijos bandymų ribojimas su Redis (`rl:*`).
+- Profilis: `GET/PATCH /users/me`, žaidimų paskyros `PUT /users/me/game-accounts`, viešas profilis `GET /users/:username`.
+- Žaidimų katalogas `GET /games` (kurti ir redaguoti gali administratorius).
+- Administravimas: vartotojų sąrašas ir blokavimas `/admin/users`.
+- Vidinė domeno įvykių magistralė (`lib/events.ts`) ir vieninga zod validacija.
+
 ## [0.2.0] – Duomenų modelis
 
 ### Pridėta

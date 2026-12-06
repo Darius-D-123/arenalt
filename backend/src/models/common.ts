@@ -1,12 +1,9 @@
-import type { SchemaOptions } from 'mongoose';
-
 /** Bendri schemų nustatymai: createdAt/updatedAt laukai ir be __v lauko */
-export const baseOptions: SchemaOptions = {
-  timestamps: true,
-  versionKey: false,
+export const baseOptions = {
+  timestamps: true as const,
+  versionKey: false as const,
   toJSON: { virtuals: true, versionKey: false },
   toObject: { virtuals: true, versionKey: false },
-  id: false,
 };
 
 export const REGIONS = ['LT', 'LV', 'EE', 'PL', 'EU', 'NA', 'ASIA'] as const;
