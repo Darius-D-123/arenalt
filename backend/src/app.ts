@@ -17,6 +17,8 @@ import { commentsRouter } from './routes/comments.routes';
 import { meRouter } from './routes/me.routes';
 import { leaderboardsRouter, statsRouter } from './routes/leaderboards.routes';
 import { searchRouter } from './routes/search.routes';
+import { reportsRouter } from './routes/reports.routes';
+import { eventsRouter } from './routes/events.routes';
 
 export function createApp() {
   const app = express();
@@ -43,6 +45,8 @@ export function createApp() {
   v1.use('/leaderboards', leaderboardsRouter);
   v1.use('/stats', statsRouter);
   v1.use('/search', searchRouter);
+  v1.use('/reports', reportsRouter);
+  v1.use('/events', eventsRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

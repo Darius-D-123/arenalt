@@ -6,6 +6,9 @@ import { objectId, paged, pagination, parse } from '../lib/validate';
 import { authenticate, optionalAuth, viewerOf } from '../middleware/auth';
 import * as tournaments from '../services/tournament.service';
 import { cached, hashKey, sendCached } from '../lib/cache';
+import { forbidden } from '../lib/errors';
+import { isStaff } from '../services/access';
+import { defaultRange, tournamentStats } from '../services/report.service';
 
 export const tournamentsRouter = Router();
 
@@ -164,4 +167,12 @@ tournamentsRouter.delete('/:id/announcements/:announcementId', authenticate, asy
 
 tournamentsRouter.get('/:id/moderation-log', authenticate, async (req, res) => {
   res.json(await tournaments.moderationLog(String(req.params.id), viewerOf(req)));
+});
+
+/** Turnyro analitika organizatoriui ir moderatoriams (ClickHouse) */
+tournamentsRouter.get('/:id/stats', authenticate, async (req, res) => {
+  const t = await tournaments.loadTournament(String(req.params.id));
+  if (!isStaff(t, viewerOf(req))) throw forbidden('Statistiką mato tik turnyro organizatorius ir moderatoriai');
+  const q = parse(z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }), req.query);
+  sendCached(res, await tournamentStats(t.id, defaultRange('day', q.from, q.to)));
 });

@@ -8,6 +8,7 @@ o žiūrovai seka, komentuoja ir ieško. Projektas kuriamas dalimis (žr. `CHANG
 - Duomenų modelis: [`docs/data-model.md`](docs/data-model.md)
 - Redis: [`docs/redis.md`](docs/redis.md)
 - Paieška: [`docs/search.md`](docs/search.md)
+- Analitika: [`docs/analytics.md`](docs/analytics.md)
 
 ## Technologijos
 

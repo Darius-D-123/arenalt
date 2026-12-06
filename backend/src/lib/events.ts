@@ -12,6 +12,7 @@ export type DomainEventType =
   | 'user.updated'
   | 'user.heartbeat'
   | 'user.viewed'
+  | 'page.viewed'
   | 'game.created'
   | 'game.updated'
   | 'team.created'
@@ -49,7 +50,7 @@ export interface DomainEvent {
   /** Kas atliko veiksmą (vartotojo ID), jei žinoma */
   actorId?: string;
   /** Su kuo susijęs įvykis */
-  entityType?: 'user' | 'game' | 'team' | 'invitation' | 'tournament' | 'registration' | 'match' | 'comment' | 'follow' | 'announcement' | 'search' | 'export';
+  entityType?: 'page' | 'user' | 'game' | 'team' | 'invitation' | 'tournament' | 'registration' | 'match' | 'comment' | 'follow' | 'announcement' | 'search' | 'export';
   entityId?: string;
   gameId?: string;
   tournamentId?: string;

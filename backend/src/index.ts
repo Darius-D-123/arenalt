@@ -10,6 +10,8 @@ import { applyJsonSchemaValidators } from './models/validators';
 import { registerCacheSubscriber } from './subscribers/cache.subscriber';
 import { registerSearchSubscriber } from './subscribers/search.subscriber';
 import { ensureIndices, reindexIfEmpty } from './services/search.service';
+import { registerAnalyticsSubscriber } from './subscribers/analytics.subscriber';
+import { ensureClickHouseSchema, startAnalyticsFlusher, stopAnalyticsFlusher } from './services/analytics.service';
 
 async function main() {
   await connectMongo();
@@ -17,12 +19,15 @@ async function main() {
   await applyJsonSchemaValidators();
   await connectRedis();
   await connectClickHouse();
+  await ensureClickHouseSchema();
   await connectElastic();
   await ensureIndices();
   void reindexIfEmpty().catch((err) => logger.error('Perindeksavimas nepavyko', err));
 
   registerCacheSubscriber();
   registerSearchSubscriber();
+  registerAnalyticsSubscriber();
+  startAnalyticsFlusher();
 
   const app = createApp();
   const server = app.listen(config.port, () => {
@@ -32,6 +37,7 @@ async function main() {
   const shutdown = async (signal: string) => {
     logger.info(`${signal}: stabdoma...`);
     server.close();
+    await stopAnalyticsFlusher();
     await Promise.allSettled([disconnectMongo(), disconnectRedis(), disconnectClickHouse()]);
     process.exit(0);
   };

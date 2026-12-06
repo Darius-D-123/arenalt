@@ -2,6 +2,19 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [0.7.0] – Analitika ir raportai
+
+### Pridėta
+- ClickHouse lentelė `events` (MergeTree, particijos pagal mėnesį, TTL 2 m.) ir materializuoti vaizdai
+  `events_daily`, `user_activity_daily` (SummingMergeTree); schema kuriama automatiškai (`backend/clickhouse/schema.sql`).
+- Visi vartotojų veiksmai kaupiami per domeno įvykius ir įrašomi paketais kas 2 s.
+- `POST /events/heartbeat` (laikas platformoje) ir `POST /events/page-view`.
+- Raportai `/reports/*`: suvestinė (DAU/WAU/MAU), nauji vartotojai, turnyrų aktyvumas, populiariausi turnyrai ir konversija,
+  vidurkiai (komandos dydis, turnyrai komandai, komentarai), vartotojų aktyvumas pagal amžių ir segmentą,
+  populiariausios paieškos, mačų peržiūrų šilumos žemėlapis. Rezultatai saugomi Redis cache.
+- `GET /tournaments/:id/stats` – turnyro statistika organizatoriui.
+- `docs/analytics.md`.
+
 ## [0.6.0] – Pilno teksto paieška
 
 ### Pridėta
