@@ -9,6 +9,7 @@ o žiūrovai seka, komentuoja ir ieško. Projektas kuriamas dalimis (žr. `CHANG
 - Redis: [`docs/redis.md`](docs/redis.md)
 - Paieška: [`docs/search.md`](docs/search.md)
 - Analitika: [`docs/analytics.md`](docs/analytics.md)
+- API: [`docs/api.md`](docs/api.md), Swagger UI – http://localhost:4000/api/docs
 
 ## Technologijos
 

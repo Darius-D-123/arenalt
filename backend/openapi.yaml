@@ -1,0 +1,1162 @@
+openapi: 3.0.3
+info:
+  title: ArenaLT API
+  version: 1.0.0
+  description: |
+    E-sporto turnyrų platformos REST API.
+
+    **Autentifikacija:** `POST /auth/login` grąžina `accessToken` (JWT) ir `refreshToken`.
+    Prieigos raktas siunčiamas antraštėje `Authorization: Bearer <accessToken>`.
+    Sesija saugoma Redis – atsijungus raktas iškart nustoja galioti.
+
+    **Klaidos** grąžinamos vienodu formatu: `{ "error": { "code", "message", "details?" } }`.
+
+    **Cache:** endpointai, pažymėti 🗲, grąžina antraštę `X-Cache: HIT | MISS` (Redis).
+
+    **Puslapiavimas:** `?page=1&limit=20` → `{ items, total, page, limit, pages }`.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Vietinis serveris
+tags:
+  - name: Auth
+    description: Registracija, prisijungimas, sesijos
+  - name: Vartotojai
+  - name: Žaidimai
+  - name: Komandos
+  - name: Kvietimai
+  - name: Turnyrai
+  - name: Registracijos
+  - name: Tinklelis ir mačai
+  - name: Komentarai
+  - name: Mano duomenys
+    description: Sekimai, pranešimai, kvietimai, archyvas
+  - name: Paieška
+  - name: Lyderių lentelės
+  - name: Analitika
+  - name: Administravimas
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: MongoDB ObjectId
+      schema: { type: string, example: 6b145c168eace42fe6b47ee2 }
+    SlugOrId:
+      name: slug
+      in: path
+      required: true
+      description: Slug arba ObjectId
+      schema: { type: string, example: vilnius-major-2026-wejm5 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Period:
+      name: period
+      in: query
+      schema: { type: string, enum: [day, week, month], default: day }
+    From:
+      name: from
+      in: query
+      schema: { type: string, format: date-time }
+    To:
+      name: to
+      in: query
+      schema: { type: string, format: date-time }
+
+  responses:
+    NoContent:
+      description: Atlikta
+    BadRequest:
+      description: Neteisingi duomenys
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: BAD_REQUEST, message: Neteisingi duomenys, details: [{ path: email, message: Neteisingas el. paštas }] } }
+    Unauthorized:
+      description: Reikia prisijungti
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Neturite teisės
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Nerasta
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Konfliktas (pvz. jau egzistuoja, nebėra vietų)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { code: CONFLICT, message: Nebėra laisvų vietų } }
+    TooMany:
+      description: Per daug užklausų (Redis ribojimas)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: NOT_FOUND }
+            message: { type: string, example: Turnyras nerastas }
+            details: {}
+    Paged:
+      type: object
+      properties:
+        items: { type: array, items: {} }
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+        pages: { type: integer }
+    Stats:
+      type: object
+      properties:
+        matchesPlayed: { type: integer }
+        matchesWon: { type: integer }
+        tournamentsPlayed: { type: integer }
+        tournamentsWon: { type: integer }
+
+    RegisterInput:
+      type: object
+      required: [username, email, password, firstName, lastName, birthYear]
+      properties:
+        username: { type: string, pattern: '^[a-zA-Z0-9_]{3,24}$', example: kapitonas }
+        email: { type: string, format: email, example: kapitonas@arenalt.lt }
+        password: { type: string, minLength: 8, example: Demo1234! }
+        firstName: { type: string, example: Mantas }
+        lastName: { type: string, example: Kazlauskas }
+        birthYear: { type: integer, example: 2001 }
+        country: { type: string, example: LT }
+    LoginInput:
+      type: object
+      required: [login, password]
+      properties:
+        login: { type: string, description: Slapyvardis arba el. paštas, example: kapitonas }
+        password: { type: string, example: Demo1234! }
+    AuthResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string, description: '<sid>.<slaptas>' }
+        expiresIn: { type: integer, example: 3600 }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      properties:
+        _id: { type: string }
+        username: { type: string }
+        email: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        birthYear: { type: integer }
+        country: { type: string }
+        role: { type: string, enum: [user, admin] }
+        bio: { type: string }
+        gameAccounts:
+          type: array
+          items:
+            type: object
+            properties:
+              game: { $ref: '#/components/schemas/GameRef' }
+              nickname: { type: string }
+              rank: { type: string }
+        stats: { $ref: '#/components/schemas/Stats' }
+        isBlocked: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    Game:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string, example: Counter-Strike 2 }
+        slug: { type: string, example: cs2 }
+        genre: { type: string, example: FPS }
+        teamSize: { type: integer, example: 5 }
+        maxSubstitutes: { type: integer, example: 2 }
+        platforms: { type: array, items: { type: string } }
+        description: { type: string }
+        isActive: { type: boolean }
+    GameRef:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+    GameInput:
+      type: object
+      required: [name, genre, teamSize]
+      properties:
+        name: { type: string }
+        slug: { type: string }
+        genre: { type: string }
+        teamSize: { type: integer, minimum: 1, maximum: 10 }
+        maxSubstitutes: { type: integer }
+        platforms: { type: array, items: { type: string } }
+        description: { type: string }
+        isActive: { type: boolean }
+
+    TeamMember:
+      type: object
+      properties:
+        user: { type: object, properties: { _id: { type: string }, username: { type: string } } }
+        role: { type: string, enum: [captain, player, substitute, coach] }
+        joinedAt: { type: string, format: date-time }
+    Team:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string, example: Vilniaus Vilkai }
+        tag: { type: string, example: VLK }
+        slug: { type: string }
+        game: { $ref: '#/components/schemas/GameRef' }
+        captain: { type: string }
+        members: { type: array, items: { $ref: '#/components/schemas/TeamMember' } }
+        description: { type: string }
+        region: { type: string, enum: [LT, LV, EE, PL, EU, NA, ASIA] }
+        isRecruiting: { type: boolean }
+        stats: { $ref: '#/components/schemas/Stats' }
+    TeamInput:
+      type: object
+      required: [name, tag, gameId]
+      properties:
+        name: { type: string, example: Vilniaus Vilkai }
+        tag: { type: string, example: VLK }
+        gameId: { type: string }
+        description: { type: string }
+        region: { type: string, enum: [LT, LV, EE, PL, EU, NA, ASIA] }
+    Invitation:
+      type: object
+      properties:
+        _id: { type: string }
+        team: { type: string }
+        user: { type: string }
+        type: { type: string, enum: [invite, request] }
+        status: { type: string, enum: [pending, accepted, declined, cancelled] }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    Prize:
+      type: object
+      properties:
+        place: { type: integer, example: 1 }
+        amount: { type: number, example: 500 }
+        currency: { type: string, example: EUR }
+    Tournament:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string, example: Vilnius Major 2026 }
+        slug: { type: string }
+        game: { $ref: '#/components/schemas/GameRef' }
+        organizer: { type: object, properties: { _id: { type: string }, username: { type: string } } }
+        moderators: { type: array, items: { type: object } }
+        description: { type: string }
+        rules: { type: string }
+        region: { type: string }
+        format: { type: string, enum: [single_elimination] }
+        bestOf: { type: integer, enum: [1, 3, 5] }
+        finalBestOf: { type: integer, enum: [1, 3, 5] }
+        maxTeams: { type: integer }
+        visibility: { type: string, enum: [public, private] }
+        inviteCode: { type: string, description: Matomas tik organizatoriui ir moderatoriams }
+        requiresApproval: { type: boolean }
+        commentPolicy: { type: string, enum: [everyone, participants, nobody] }
+        status: { type: string, enum: [draft, registration_open, registration_closed, in_progress, completed, cancelled] }
+        registrationClosesAt: { type: string, format: date-time }
+        startsAt: { type: string, format: date-time }
+        location: { type: object, properties: { type: { type: string, enum: [online, lan] }, venue: { type: string }, city: { type: string } } }
+        prizes: { type: array, items: { $ref: '#/components/schemas/Prize' } }
+        prizePoolTotal: { type: number }
+        tags: { type: array, items: { type: string } }
+        counters: { type: object, properties: { registeredTeams: { type: integer }, followers: { type: integer }, comments: { type: integer }, views: { type: integer } } }
+        winner: { type: object, nullable: true }
+        standings: { type: array, items: { type: object, properties: { team: { type: object }, place: { type: integer } } } }
+    TournamentDetails:
+      allOf:
+        - $ref: '#/components/schemas/Tournament'
+        - type: object
+          properties:
+            viewer:
+              type: object
+              description: Prisijungusio vartotojo teisės šiame turnyre
+              properties:
+                isOrganizer: { type: boolean }
+                isModerator: { type: boolean }
+                isStaff: { type: boolean }
+                isParticipant: { type: boolean }
+                canComment: { type: boolean }
+                isFollowing: { type: boolean }
+                myTeams: { type: array, items: { type: object } }
+    TournamentInput:
+      type: object
+      required: [name, gameId, maxTeams, startsAt]
+      properties:
+        name: { type: string, example: Kauno žiemos taurė }
+        gameId: { type: string }
+        description: { type: string }
+        rules: { type: string }
+        region: { type: string, enum: [LT, LV, EE, PL, EU, NA, ASIA] }
+        bestOf: { type: integer, enum: [1, 3, 5] }
+        finalBestOf: { type: integer, enum: [1, 3, 5] }
+        maxTeams: { type: integer, minimum: 2, maximum: 64, example: 8 }
+        visibility: { type: string, enum: [public, private] }
+        requiresApproval: { type: boolean }
+        commentPolicy: { type: string, enum: [everyone, participants, nobody] }
+        registrationClosesAt: { type: string, format: date-time }
+        startsAt: { type: string, format: date-time }
+        location: { type: object, properties: { type: { type: string, enum: [online, lan] }, venue: { type: string }, city: { type: string } } }
+        prizes: { type: array, items: { $ref: '#/components/schemas/Prize' } }
+        tags: { type: array, items: { type: string } }
+        openRegistration: { type: boolean, description: Iškart atidaryti registraciją }
+    Registration:
+      type: object
+      properties:
+        _id: { type: string }
+        tournament: { type: string }
+        team: { type: object }
+        roster: { type: array, items: { type: object, properties: { user: { type: string }, username: { type: string }, role: { type: string } } } }
+        status: { type: string, enum: [pending, approved, rejected, withdrawn] }
+        seed: { type: integer }
+        placement: { type: integer }
+    Match:
+      type: object
+      properties:
+        _id: { type: string }
+        tournament: { type: string }
+        round: { type: integer }
+        position: { type: integer }
+        label: { type: string, example: Pusfinalis }
+        teamA: { type: object, nullable: true }
+        teamB: { type: object, nullable: true }
+        scoreA: { type: integer }
+        scoreB: { type: integer }
+        winner: { type: object, nullable: true }
+        status: { type: string, enum: [pending, ready, disputed, completed] }
+        isBye: { type: boolean }
+        bestOf: { type: integer }
+        nextMatch: { type: string, nullable: true }
+        reports: { type: array, items: { type: object } }
+    Bracket:
+      type: object
+      properties:
+        tournament: { type: object }
+        rounds:
+          type: array
+          items:
+            type: object
+            properties:
+              round: { type: integer }
+              label: { type: string }
+              matches: { type: array, items: { $ref: '#/components/schemas/Match' } }
+    ScoreInput:
+      type: object
+      required: [scoreA, scoreB]
+      properties:
+        scoreA: { type: integer, example: 2 }
+        scoreB: { type: integer, example: 1 }
+    Comment:
+      type: object
+      properties:
+        _id: { type: string }
+        targetType: { type: string, enum: [tournament, match] }
+        targetId: { type: string }
+        author: { type: object, properties: { username: { type: string } } }
+        parent: { type: string, nullable: true }
+        text: { type: string }
+        repliesCount: { type: integer }
+        isDeleted: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      properties:
+        _id: { type: string }
+        type: { type: string, example: match_ready }
+        title: { type: string }
+        body: { type: string }
+        link: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    Series:
+      type: array
+      items:
+        type: object
+        properties:
+          bucket: { type: string, example: '2026-12-01' }
+        additionalProperties: { type: number }
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ------------------------------------------------------------------ Auth
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registracija (FR1)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RegisterInput' } } }
+      responses:
+        '201': { description: Sukurta ir prisijungta, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Prisijungimas (10 bandymų per 15 min. iš IP)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LoginInput' } } }
+      responses:
+        '200': { description: Prisijungta, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Naujas prieigos raktas (atnaujinimo rakto rotacija)
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { refreshToken: { type: string } } } } }
+      responses:
+        '200': { description: Nauja raktų pora }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Atsijungimas (sesija ištrinama iš Redis)
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+
+  # ------------------------------------------------------------------ Vartotojai
+  /users/me:
+    get:
+      tags: [Vartotojai]
+      summary: Mano profilis su komandomis
+      responses:
+        '200': { description: Profilis, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Vartotojai]
+      summary: Redaguoti profilį (FR2)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { firstName: { type: string }, lastName: { type: string }, bio: { type: string }, country: { type: string } } }
+      responses:
+        '200': { description: Atnaujinta }
+  /users/me/game-accounts:
+    put:
+      tags: [Vartotojai]
+      summary: Žaidimų paskyros (pakeičia visą sąrašą)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accounts:
+                  type: array
+                  items: { type: object, properties: { gameId: { type: string }, nickname: { type: string }, rank: { type: string } } }
+      responses:
+        '200': { description: Atnaujinta }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /users/{username}:
+    get:
+      tags: [Vartotojai]
+      summary: Viešas profilis
+      security: []
+      parameters:
+        - { name: username, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Profilis be el. pašto ir gimimo metų }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ Žaidimai
+  /games:
+    get:
+      tags: [Žaidimai]
+      summary: 🗲 Žaidimų katalogas
+      security: []
+      responses:
+        '200': { description: Žaidimai, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Game' } } } } }
+    post:
+      tags: [Žaidimai]
+      summary: Sukurti žaidimą (administratorius)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GameInput' } } }
+      responses:
+        '201': { description: Sukurta }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /games/{slug}:
+    get:
+      tags: [Žaidimai]
+      summary: Žaidimas
+      security: []
+      parameters: [{ $ref: '#/components/parameters/SlugOrId' }]
+      responses:
+        '200': { description: Žaidimas, content: { application/json: { schema: { $ref: '#/components/schemas/Game' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /games/{id}:
+    patch:
+      tags: [Žaidimai]
+      summary: Redaguoti žaidimą (administratorius)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/GameInput' } } }
+      responses:
+        '200': { description: Atnaujinta }
+
+  # ------------------------------------------------------------------ Komandos
+  /teams:
+    get:
+      tags: [Komandos]
+      summary: Komandų sąrašas
+      security: []
+      parameters:
+        - { name: game, in: query, schema: { type: string }, description: Žaidimo slug arba ID }
+        - { name: region, in: query, schema: { type: string } }
+        - { name: recruiting, in: query, schema: { type: boolean } }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: Puslapis, content: { application/json: { schema: { $ref: '#/components/schemas/Paged' } } } }
+    post:
+      tags: [Komandos]
+      summary: Sukurti komandą (FR3) – kūrėjas tampa kapitonu
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TeamInput' } } }
+      responses:
+        '201': { description: Sukurta, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '409': { description: Jau priklausote komandai šiame žaidime arba pavadinimas užimtas }
+  /teams/{slug}:
+    get:
+      tags: [Komandos]
+      summary: Komanda su nariais, registracijomis ir paskutiniais mačais
+      security: []
+      parameters: [{ $ref: '#/components/parameters/SlugOrId' }]
+      responses:
+        '200': { description: Komanda, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /teams/{id}:
+    patch:
+      tags: [Komandos]
+      summary: Redaguoti komandą (kapitonas)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string }, description: { type: string }, region: { type: string }, isRecruiting: { type: boolean } } }
+      responses:
+        '200': { description: Atnaujinta }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Komandos]
+      summary: Ištrinti komandą (kapitonas; ne aktyviame turnyre)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /teams/{id}/matches:
+    get:
+      tags: [Komandos]
+      summary: Komandos mačai
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Mačai, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Match' } } } } }
+  /teams/{id}/invitations:
+    get:
+      tags: [Komandos]
+      summary: Komandos kvietimai ir prašymai (kapitonas)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: status, in: query, schema: { type: string, enum: [pending, accepted, declined, cancelled], default: pending } }
+      responses:
+        '200': { description: Sąrašas, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Invitation' } } } } }
+    post:
+      tags: [Komandos]
+      summary: Pakviesti vartotoją (kapitonas)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { username: { type: string }, message: { type: string } } } } }
+      responses:
+        '201': { description: Kvietimas sukurtas, content: { application/json: { schema: { $ref: '#/components/schemas/Invitation' } } } }
+        '409': { description: Komanda pilna / vartotojas jau komandoje / jau pakviestas }
+  /teams/{id}/join-requests:
+    post:
+      tags: [Komandos]
+      summary: Prašymas prisijungti prie komandos
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { message: { type: string } } } } }
+      responses:
+        '201': { description: Prašymas išsiųstas }
+        '403': { description: Komanda narių neieško }
+  /teams/{id}/members/{userId}:
+    patch:
+      tags: [Komandos]
+      summary: Pakeisti nario vaidmenį (kapitonas)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: userId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { role: { type: string, enum: [player, substitute, coach] } } } } }
+      responses:
+        '200': { description: Atnaujinta }
+    delete:
+      tags: [Komandos]
+      summary: Pašalinti narį (kapitonas) arba išeiti iš komandos (pats narys)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: userId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Pašalinta }
+  /teams/{id}/captain:
+    post:
+      tags: [Komandos]
+      summary: Perduoti kapitono teises
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { userId: { type: string } } } } }
+      responses:
+        '200': { description: Perduota }
+
+  # ------------------------------------------------------------------ Kvietimai
+  /invitations/{id}/accept:
+    post:
+      tags: [Kvietimai]
+      summary: Priimti kvietimą / patvirtinti prašymą (transakcija + Redis užraktas)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Priimta }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invitations/{id}/decline:
+    post:
+      tags: [Kvietimai]
+      summary: Atmesti kvietimą / prašymą
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Atmesta }
+  /invitations/{id}/cancel:
+    post:
+      tags: [Kvietimai]
+      summary: Atšaukti savo kvietimą / prašymą
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Atšaukta }
+
+  # ------------------------------------------------------------------ Turnyrai
+  /tournaments:
+    get:
+      tags: [Turnyrai]
+      summary: 🗲 Turnyrų sąrašas (vieši; mine=true – mano organizuojami)
+      security: []
+      parameters:
+        - { name: game, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string }, description: 'Kableliais atskirtos būsenos, pvz. registration_open,in_progress' }
+        - { name: region, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: mine, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [startsAt, '-startsAt', '-createdAt', popular] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: Puslapis, content: { application/json: { schema: { $ref: '#/components/schemas/Paged' } } } }
+    post:
+      tags: [Turnyrai]
+      summary: Sukurti turnyrą (FR4) – kūrėjas tampa organizatoriumi
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TournamentInput' } } }
+      responses:
+        '201': { description: Sukurta, content: { application/json: { schema: { $ref: '#/components/schemas/Tournament' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /tournaments/{slug}:
+    get:
+      tags: [Turnyrai]
+      summary: Turnyro detalės su vartotojo teisėmis (privačiam – ?code=)
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/SlugOrId' }
+        - { name: code, in: query, schema: { type: string }, description: Privataus turnyro kvietimo kodas }
+      responses:
+        '200': { description: Turnyras, content: { application/json: { schema: { $ref: '#/components/schemas/TournamentDetails' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /tournaments/{id}:
+    patch:
+      tags: [Turnyrai]
+      summary: Redaguoti turnyrą (organizatorius)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/TournamentInput' } } }
+      responses:
+        '200': { description: Atnaujinta }
+        '409': { description: Prasidėjus turnyrui kai kurių laukų keisti negalima }
+    delete:
+      tags: [Turnyrai]
+      summary: Ištrinti turnyrą (organizatorius; kaskadiškai transakcijoje)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /tournaments/{id}/status:
+    post:
+      tags: [Turnyrai]
+      summary: Pakeisti būseną (draft → registration_open → registration_closed; cancelled)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { status: { type: string, enum: [registration_open, registration_closed, cancelled] } } }
+      responses:
+        '200': { description: Pakeista }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /tournaments/{id}/moderators:
+    post:
+      tags: [Turnyrai]
+      summary: Paskirti moderatorių (organizatorius)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { username: { type: string } } } } }
+      responses:
+        '201': { description: Paskirta }
+  /tournaments/{id}/moderators/{userId}:
+    delete:
+      tags: [Turnyrai]
+      summary: Pašalinti moderatorių
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: userId, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /tournaments/{id}/announcements:
+    get:
+      tags: [Turnyrai]
+      summary: Turnyro skelbimai
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Skelbimai }
+    post:
+      tags: [Turnyrai]
+      summary: Paskelbti naujieną (sekėjai gauna pranešimą)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { title: { type: string }, body: { type: string }, pinned: { type: boolean } } } } }
+      responses:
+        '201': { description: Paskelbta }
+  /tournaments/{id}/announcements/{announcementId}:
+    delete:
+      tags: [Turnyrai]
+      summary: Ištrinti skelbimą
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: announcementId, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /tournaments/{id}/moderation-log:
+    get:
+      tags: [Turnyrai]
+      summary: Moderavimo žurnalas (organizatorius, moderatoriai)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Įrašai }
+  /tournaments/{id}/stats:
+    get:
+      tags: [Turnyrai, Analitika]
+      summary: 🗲 Turnyro analitika organizatoriui (ClickHouse)
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' }]
+      responses:
+        '200': { description: 'Peržiūros, žiūrovai, komentarai, sekimai per dieną' }
+
+  # ------------------------------------------------------------------ Registracijos
+  /tournaments/{id}/registrations:
+    get:
+      tags: [Registracijos]
+      summary: Registruotos komandos (laukiančias mato tik personalas)
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, withdrawn] } }
+      responses:
+        '200': { description: Registracijos, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Registration' } } } } }
+    post:
+      tags: [Registracijos]
+      summary: Registruoti komandą (FR5; kapitonas; Redis užraktas vietų skaičiui)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { teamId: { type: string }, inviteCode: { type: string } } } } }
+      responses:
+        '201': { description: Užregistruota (approved arba pending), content: { application/json: { schema: { $ref: '#/components/schemas/Registration' } } } }
+        '400': { description: Komandos žaidimas nesutampa / per mažai žaidėjų }
+        '403': { description: Ne kapitonas / neteisingas kvietimo kodas }
+        '409': { description: Registracija uždaryta / nebėra vietų / jau užregistruota }
+  /tournaments/{id}/registrations/{regId}:
+    patch:
+      tags: [Registracijos]
+      summary: Patvirtinti arba atmesti registraciją (moderatorius)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: regId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [approved, rejected] } } } } }
+      responses:
+        '200': { description: Peržiūrėta }
+    delete:
+      tags: [Registracijos]
+      summary: Atšaukti registraciją (kapitonas) arba pašalinti komandą (moderatorius)
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: regId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Atšaukta }
+
+  # ------------------------------------------------------------------ Tinklelis ir mačai
+  /tournaments/{id}/bracket:
+    get:
+      tags: [Tinklelis ir mačai]
+      summary: 🗲 Tinklelis pagal raundus
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Tinklelis, content: { application/json: { schema: { $ref: '#/components/schemas/Bracket' } } } }
+    post:
+      tags: [Tinklelis ir mačai]
+      summary: Sugeneruoti tinklelį ir pradėti turnyrą (FR6)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { seeding: { type: string, enum: [random, ranked], default: random } } } } }
+      responses:
+        '201': { description: Tinklelis, content: { application/json: { schema: { $ref: '#/components/schemas/Bracket' } } } }
+        '400': { description: Reikia bent 2 patvirtintų komandų }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /matches/{id}:
+    get:
+      tags: [Tinklelis ir mačai]
+      summary: Mačas su kapitonų pranešimais ir vartotojo teisėmis
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Mačas, content: { application/json: { schema: { $ref: '#/components/schemas/Match' } } } }
+  /matches/{id}/report:
+    post:
+      tags: [Tinklelis ir mačai]
+      summary: Pranešti rezultatą (FR7; kapitonas). Sutampa – patvirtinta, nesutampa – ginčas
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScoreInput' } } }
+      responses:
+        '200': { description: Mačas, content: { application/json: { schema: { $ref: '#/components/schemas/Match' } } } }
+        '400': { description: Neteisingas rezultatas Best-of serijai }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /matches/{id}/resolve:
+    post:
+      tags: [Tinklelis ir mačai]
+      summary: Nustatyti galutinį rezultatą (moderatorius / organizatorius)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ScoreInput' } } }
+      responses:
+        '200': { description: Mačas baigtas }
+
+  # ------------------------------------------------------------------ Komentarai
+  /comments:
+    get:
+      tags: [Komentarai]
+      summary: Pagrindiniai komentarai (naujausi pirmi)
+      security: []
+      parameters:
+        - { name: targetType, in: query, required: true, schema: { type: string, enum: [tournament, match] } }
+        - { name: targetId, in: query, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: 'Puslapis + canComment, policy' }
+    post:
+      tags: [Komentarai]
+      summary: Komentuoti arba atsakyti (FR8; pagal turnyro komentavimo politiką)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetType, targetId, text]
+              properties:
+                targetType: { type: string, enum: [tournament, match] }
+                targetId: { type: string }
+                text: { type: string, maxLength: 1000 }
+                parentId: { type: string }
+      responses:
+        '201': { description: Sukurta, content: { application/json: { schema: { $ref: '#/components/schemas/Comment' } } } }
+        '403': { description: Komentuoti negalima pagal politiką }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /comments/{id}/replies:
+    get:
+      tags: [Komentarai]
+      summary: Išskleisti atsakymus (kaupiama analitikoje)
+      security: []
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Atsakymai, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Comment' } } } } }
+  /comments/{id}:
+    delete:
+      tags: [Komentarai]
+      summary: Pašalinti komentarą (autorius, moderatorius, organizatorius)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+
+  # ------------------------------------------------------------------ Mano duomenys
+  /me/invitations:
+    get:
+      tags: [Mano duomenys]
+      summary: Mano laukiantys kvietimai ir prašymai
+      responses:
+        '200': { description: Sąrašas }
+  /me/follows:
+    get:
+      tags: [Mano duomenys]
+      summary: Ką seku
+      parameters: [{ name: targetType, in: query, schema: { type: string, enum: [tournament, team, game] } }]
+      responses:
+        '200': { description: '{ tournaments, teams, games }' }
+    post:
+      tags: [Mano duomenys]
+      summary: Sekti (FR9; tik vieną kartą)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { targetType: { type: string, enum: [tournament, team, game] }, targetId: { type: string } } }
+      responses:
+        '201': { description: Sekama }
+        '409': { description: Jau sekate }
+  /me/follows/{targetType}/{targetId}:
+    delete:
+      tags: [Mano duomenys]
+      summary: Nebesekti
+      parameters:
+        - { name: targetType, in: path, required: true, schema: { type: string, enum: [tournament, team, game] } }
+        - { name: targetId, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /me/notifications:
+    get:
+      tags: [Mano duomenys]
+      summary: Pranešimai
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: 'Puslapis + unread', content: { application/json: { schema: { $ref: '#/components/schemas/Paged' } } } }
+  /me/notifications/read:
+    post:
+      tags: [Mano duomenys]
+      summary: Pažymėti perskaitytais (be ids – visus)
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { ids: { type: array, items: { type: string } } } } } }
+      responses:
+        '200': { description: '{ updated }' }
+  /me/tournaments:
+    get:
+      tags: [Mano duomenys]
+      summary: Mano organizuojami ir tie, kuriuose dalyvauja mano komandos
+      responses:
+        '200': { description: '{ managed, participating }' }
+  /me/export:
+    get:
+      tags: [Mano duomenys]
+      summary: Atsisiųsti mano duomenų archyvą (FR13, ZIP)
+      responses:
+        '200':
+          description: ZIP archyvas
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '429': { $ref: '#/components/responses/TooMany' }
+
+  # ------------------------------------------------------------------ Paieška
+  /search:
+    get:
+      tags: [Paieška]
+      summary: Pilno teksto paieška (FR10, Elasticsearch)
+      security: []
+      parameters:
+        - { name: q, in: query, schema: { type: string }, example: zalgiris turnyras }
+        - { name: type, in: query, schema: { type: string, enum: [all, tournaments, teams, players], default: all } }
+        - { name: game, in: query, schema: { type: string }, description: Žaidimo slug }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: region, in: query, schema: { type: string } }
+        - { name: recruiting, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: 'type=all – { tournaments, teams, players }; kitaip – { items, total, facets }. Atitikmenys paryškinti <mark>'
+  /search/suggest:
+    get:
+      tags: [Paieška]
+      summary: Automatinis užbaigimas
+      security: []
+      parameters: [{ name: q, in: query, required: true, schema: { type: string }, example: vil }]
+      responses:
+        '200': { description: 'Iki 8 pasiūlymų: { type, _id, name, slug }' }
+
+  # ------------------------------------------------------------------ Lyderių lentelės ir suvestinė
+  /leaderboards/{game}:
+    get:
+      tags: [Lyderių lentelės]
+      summary: 🗲 Lyderių lentelė (FR11, Redis sorted set)
+      security: []
+      parameters:
+        - { name: game, in: path, required: true, schema: { type: string }, example: cs2 }
+        - { name: type, in: query, schema: { type: string, enum: [teams, players], default: teams } }
+        - { name: limit, in: query, schema: { type: integer, default: 20 } }
+      responses:
+        '200': { description: '{ game, type, items: [{ rank, score, team|player }] }' }
+  /stats/overview:
+    get:
+      tags: [Lyderių lentelės]
+      summary: 🗲 Platformos suvestinė
+      security: []
+      responses:
+        '200': { description: 'users, teams, tournaments, liveTournaments, matchesPlayed, comments' }
+
+  # ------------------------------------------------------------------ Analitika
+  /events/heartbeat:
+    post:
+      tags: [Analitika]
+      summary: Aktyvios sesijos signalas (kas 60 s) – laikas platformoje
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /events/page-view:
+    post:
+      tags: [Analitika]
+      summary: Puslapio peržiūra
+      security: []
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { path: { type: string } } } } }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+  /reports/overview:
+    get:
+      tags: [Analitika]
+      summary: 🗲 DAU / WAU / MAU, įvykiai pagal tipą (administratorius)
+      responses:
+        '200': { description: Suvestinė }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/users/registrations:
+    get:
+      tags: [Analitika]
+      summary: 🗲 Nauji vartotojai per laikotarpį
+      parameters: [{ $ref: '#/components/parameters/Period' }, { $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' }]
+      responses:
+        '200': { description: '{ total, series: [{ bucket, users }] }' }
+  /reports/tournaments/activity:
+    get:
+      tags: [Analitika]
+      summary: 🗲 Sukurti turnyrai, registracijos ir mačai per laikotarpį
+      parameters:
+        - { $ref: '#/components/parameters/Period' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: gameId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: '{ series: [{ bucket, created, registrations, matches }] }' }
+  /reports/tournaments/top:
+    get:
+      tags: [Analitika]
+      summary: 🗲 Populiariausi turnyrai ir peržiūrų → registracijų konversija
+      parameters: [{ $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' }, { name: limit, in: query, schema: { type: integer, default: 10 } }]
+      responses:
+        '200': { description: '{ items: [{ tournament, views, uniqueViewers, registrations, conversionPct }] }' }
+  /reports/engagement/averages:
+    get:
+      tags: [Analitika]
+      summary: 🗲 Vidurkiai – komandos dydis, turnyrai komandai, komentarai po turnyru / mačų / bendrai
+      responses:
+        '200': { description: '{ teamSize, tournamentsPerTeam, commentsPer, followersPerTournament }' }
+  /reports/users/activity:
+    get:
+      tags: [Analitika]
+      summary: 🗲 Laikas platformoje per dieną pagal amžiaus grupę arba elgsenos segmentą
+      parameters:
+        - { name: groupBy, in: query, schema: { type: string, enum: [age, segment], default: age } }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+      responses:
+        '200': { description: '{ groups: [{ group, users, avgMinutesPerDay, avgActionsPerDay }], daily }' }
+  /reports/search/top-queries:
+    get:
+      tags: [Analitika]
+      summary: 🗲 Populiariausios paieškos frazės
+      parameters: [{ $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' }, { name: limit, in: query, schema: { type: integer, default: 15 } }]
+      responses:
+        '200': { description: '{ items: [{ query, searches, users, avgResults, zeroResults }] }' }
+  /reports/matches/views-heatmap:
+    get:
+      tags: [Analitika]
+      summary: 🗲 Mačų peržiūros pagal savaitės dieną ir valandą
+      parameters: [{ $ref: '#/components/parameters/From' }, { $ref: '#/components/parameters/To' }]
+      responses:
+        '200': { description: '{ cells: [{ dow, hour, views }] }' }
+
+  # ------------------------------------------------------------------ Administravimas
+  /admin/users:
+    get:
+      tags: [Administravimas]
+      summary: Vartotojų sąrašas
+      parameters: [{ name: q, in: query, schema: { type: string } }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+      responses:
+        '200': { description: Puslapis }
+  /admin/users/{id}/block:
+    patch:
+      tags: [Administravimas]
+      summary: Užblokuoti / atblokuoti (ištrinamos visos sesijos Redis)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { blocked: { type: boolean } } } } }
+      responses:
+        '200': { description: '{ user, revokedSessions }' }
+  /admin/leaderboards/rebuild:
+    post:
+      tags: [Administravimas]
+      summary: Perskaičiuoti lyderių lenteles iš MongoDB
+      responses:
+        '200': { description: Atlikta }

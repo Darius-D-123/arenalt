@@ -2,6 +2,15 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [0.8.0] – Duomenų archyvas ir API dokumentacija
+
+### Pridėta
+- `GET /me/export` – vartotojo duomenų archyvas (ZIP srautu): profilis, komandos, kvietimai, turnyrai,
+  registracijos, mačai, komentarai, sekimai, pranešimai ir README.txt. Ribojama Redis (3 kartai per 5 min.).
+- Pilna OpenAPI 3 specifikacija `backend/openapi.yaml` (78 operacijos) su schemomis ir pavyzdžiais.
+- Swagger UI `http://localhost:4000/api/docs`, specifikacija JSON formatu `/api/openapi.json`.
+- `docs/api.md` – API principai ir endpointų grupės.
+
 ## [0.7.0] – Analitika ir raportai
 
 ### Pridėta

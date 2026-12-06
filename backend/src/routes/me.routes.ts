@@ -7,6 +7,8 @@ import { authenticate, currentUser, viewerOf } from '../middleware/auth';
 import * as follows from '../services/follow.service';
 import * as notifications from '../services/notification.service';
 import { myInvitations } from '../services/team.service';
+import { streamExport } from '../services/export.service';
+import { rateLimit } from '../middleware/rateLimit';
 
 /** Prisijungusio vartotojo kolekcijos: kvietimai, sekimai, pranešimai, turnyrai */
 export const meRouter = Router();
@@ -63,4 +65,9 @@ meRouter.get('/tournaments', async (req, res) => {
       .lean(),
   ]);
   res.json({ managed, participating: regs });
+});
+
+/** FR13: duomenų archyvo atsisiuntimas (ZIP). Ribojama 3 kartais per 5 min. */
+meRouter.get('/export', rateLimit({ prefix: 'export', limit: 3, windowSec: 300, by: 'user' }), async (req, res) => {
+  await streamExport(currentUser(req).id, res);
 });

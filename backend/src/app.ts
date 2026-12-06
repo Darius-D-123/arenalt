@@ -19,6 +19,7 @@ import { leaderboardsRouter, statsRouter } from './routes/leaderboards.routes';
 import { searchRouter } from './routes/search.routes';
 import { reportsRouter } from './routes/reports.routes';
 import { eventsRouter } from './routes/events.routes';
+import { docsRouter } from './routes/docs.routes';
 
 export function createApp() {
   const app = express();
@@ -30,6 +31,7 @@ export function createApp() {
   if (config.env !== 'test') app.use(morgan('dev'));
 
   app.use('/api/health', healthRouter);
+  app.use('/api', docsRouter);
 
   const v1 = express.Router();
   v1.use('/auth', authRouter);
