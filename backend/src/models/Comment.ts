@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions } from './common';
 
 /**
@@ -26,5 +26,5 @@ commentSchema.index({ parent: 1, createdAt: 1 });
 commentSchema.index({ author: 1, createdAt: -1 });
 
 export type CommentAttrs = InferSchemaType<typeof commentSchema>;
-export type CommentDoc = HydratedDocument<CommentAttrs>;
 export const Comment = model('Comment', commentSchema);
+export type CommentDoc = InstanceType<typeof Comment>;

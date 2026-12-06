@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions } from './common';
 
 /** Žaidimo paskyra – įterpta (embedded), nes visada rodoma kartu su profiliu ir jų nedaug */
@@ -65,5 +65,5 @@ userSchema.index({ 'gameAccounts.game': 1 });
 userSchema.index({ createdAt: -1 });
 
 export type UserAttrs = InferSchemaType<typeof userSchema>;
-export type UserDoc = HydratedDocument<UserAttrs>;
 export const User = model('User', userSchema);
+export type UserDoc = InstanceType<typeof User>;

@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions } from './common';
 
 /**
@@ -28,5 +28,5 @@ invitationSchema.index({ user: 1, status: 1, createdAt: -1 });
 invitationSchema.index({ team: 1, status: 1, createdAt: -1 });
 
 export type InvitationAttrs = InferSchemaType<typeof invitationSchema>;
-export type InvitationDoc = HydratedDocument<InvitationAttrs>;
 export const TeamInvitation = model('TeamInvitation', invitationSchema);
+export type InvitationDoc = InstanceType<typeof TeamInvitation>;

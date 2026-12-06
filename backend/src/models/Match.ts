@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions } from './common';
 
 /** Kapitono pranešimas apie rezultatą – įterptas, nes mače jų būna daugiausia 2 */
@@ -51,5 +51,5 @@ matchSchema.index({ teamA: 1, completedAt: -1 });
 matchSchema.index({ teamB: 1, completedAt: -1 });
 
 export type MatchAttrs = InferSchemaType<typeof matchSchema>;
-export type MatchDoc = HydratedDocument<MatchAttrs>;
 export const Match = model('Match', matchSchema);
+export type MatchDoc = InstanceType<typeof Match>;

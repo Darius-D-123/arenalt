@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions, REGIONS } from './common';
 
 export const MEMBER_ROLES = ['captain', 'player', 'substitute', 'coach'] as const;
@@ -43,5 +43,5 @@ teamSchema.index({ game: 1, 'members.user': 1 }, { unique: true });
 teamSchema.index({ captain: 1 });
 
 export type TeamAttrs = InferSchemaType<typeof teamSchema>;
-export type TeamDoc = HydratedDocument<TeamAttrs>;
 export const Team = model('Team', teamSchema);
+export type TeamDoc = InstanceType<typeof Team>;

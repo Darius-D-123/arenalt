@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions, REGIONS } from './common';
 
 export const TOURNAMENT_STATUSES = [
@@ -82,5 +82,5 @@ tournamentSchema.index({ organizer: 1, createdAt: -1 });
 tournamentSchema.index({ moderators: 1 });
 
 export type TournamentAttrs = InferSchemaType<typeof tournamentSchema>;
-export type TournamentDoc = HydratedDocument<TournamentAttrs>;
 export const Tournament = model('Tournament', tournamentSchema);
+export type TournamentDoc = InstanceType<typeof Tournament>;

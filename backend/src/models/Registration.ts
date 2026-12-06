@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions } from './common';
 
 /**
@@ -36,5 +36,5 @@ registrationSchema.index({ 'roster.user': 1 });
 registrationSchema.index({ team: 1, createdAt: -1 });
 
 export type RegistrationAttrs = InferSchemaType<typeof registrationSchema>;
-export type RegistrationDoc = HydratedDocument<RegistrationAttrs>;
 export const Registration = model('Registration', registrationSchema);
+export type RegistrationDoc = InstanceType<typeof Registration>;

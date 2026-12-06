@@ -71,3 +71,8 @@ export function currentUser(req: Request): AuthUser {
   if (!req.user) throw unauthorized();
   return req.user;
 }
+
+/** Teisių tikrinimui naudojamas „žiūrovas“ (gali būti ir neprisijungęs svečias) */
+export function viewerOf(req: Request): { id?: string; role?: 'user' | 'admin' } {
+  return { id: req.user?.id, role: req.user?.role };
+}

@@ -9,6 +9,12 @@ import { authRouter } from './routes/auth.routes';
 import { usersRouter } from './routes/users.routes';
 import { gamesRouter } from './routes/games.routes';
 import { adminRouter } from './routes/admin.routes';
+import { teamsRouter } from './routes/teams.routes';
+import { invitationsRouter } from './routes/invitations.routes';
+import { tournamentsRouter } from './routes/tournaments.routes';
+import { matchesRouter } from './routes/matches.routes';
+import { commentsRouter } from './routes/comments.routes';
+import { meRouter } from './routes/me.routes';
 
 export function createApp() {
   const app = express();
@@ -26,6 +32,12 @@ export function createApp() {
   v1.use('/users', usersRouter);
   v1.use('/games', gamesRouter);
   v1.use('/admin', adminRouter);
+  v1.use('/teams', teamsRouter);
+  v1.use('/invitations', invitationsRouter);
+  v1.use('/tournaments', tournamentsRouter);
+  v1.use('/matches', matchesRouter);
+  v1.use('/comments', commentsRouter);
+  v1.use('/me', meRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

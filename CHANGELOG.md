@@ -2,6 +2,21 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [0.4.0] – Pagrindinis funkcionalumas
+
+### Pridėta
+- **Komandos** (`/teams`): kūrimas, redagavimas, ištrynimas, kvietimai ir prašymai prisijungti, narių šalinimas,
+  vaidmenų keitimas, kapitono teisių perdavimas. Narių limitas ir taisyklė „vienas žaidėjas – viena komanda žaidime“.
+- **Kvietimai** (`/invitations/:id/accept|decline|cancel`); priėmimas vykdomas transakcijoje su Redis užraktu.
+- **Turnyrai** (`/tournaments`): kūrimas, sąrašas su filtrais, detalės su vartotojo teisėmis, redagavimas, būsenų keitimas,
+  ištrynimas (kaskadiškai transakcijoje), moderatoriai, vieši ir privatūs turnyrai su kvietimo kodu.
+- **Registracijos** į turnyrus su patvirtinimu; vietų skaičius saugomas Redis užraktu (`lock:tournament:<id>:registrations`).
+- **Tinklelis**: vienos eliminacijos tinklelio generavimas (atsitiktinis arba pagal reitingą, „bye“ stipriausioms komandoms).
+- **Mačai** (`/matches`): kapitonų rezultatų pranešimai, ginčai, moderatoriaus sprendimas, laimėtojo perkėlimas,
+  turnyro užbaigimas su galutinėmis vietomis ir statistikos atnaujinimu (viskas vienoje transakcijoje).
+- **Komentarai** (`/comments`) turnyrams ir mačams su atsakymais ir komentavimo politika (visi / dalyviai / niekas).
+- **Sekimas** ir **pranešimai** (`/me/follows`, `/me/notifications`), turnyrų skelbimai, moderavimo žurnalas.
+
 ## [0.3.0] – Autentifikacija ir vartotojai
 
 ### Pridėta

@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { baseOptions } from './common';
 
 const gameSchema = new Schema(
@@ -17,5 +17,5 @@ const gameSchema = new Schema(
 );
 
 export type GameAttrs = InferSchemaType<typeof gameSchema>;
-export type GameDoc = HydratedDocument<GameAttrs>;
 export const Game = model('Game', gameSchema);
+export type GameDoc = InstanceType<typeof Game>;
