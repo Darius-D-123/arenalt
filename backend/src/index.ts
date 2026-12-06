@@ -8,6 +8,8 @@ import { logger } from './lib/logger';
 import { syncMongoIndexes } from './models';
 import { applyJsonSchemaValidators } from './models/validators';
 import { registerCacheSubscriber } from './subscribers/cache.subscriber';
+import { registerSearchSubscriber } from './subscribers/search.subscriber';
+import { ensureIndices, reindexIfEmpty } from './services/search.service';
 
 async function main() {
   await connectMongo();
@@ -16,8 +18,11 @@ async function main() {
   await connectRedis();
   await connectClickHouse();
   await connectElastic();
+  await ensureIndices();
+  void reindexIfEmpty().catch((err) => logger.error('Perindeksavimas nepavyko', err));
 
   registerCacheSubscriber();
+  registerSearchSubscriber();
 
   const app = createApp();
   const server = app.listen(config.port, () => {

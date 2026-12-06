@@ -2,6 +2,17 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [0.6.0] – Pilno teksto paieška
+
+### Pridėta
+- Elasticsearch indeksai `tournaments`, `teams`, `players` su lietuvių kalbos analizatoriumi
+  (šaknys + diakritikų pašalinimas) ir `search_as_you_type` laukais.
+- `GET /search` – paieška su klaidų tolerancija, filtrais, paryškinimu, faktais ir puslapiavimu; privatūs turnyrai nerodomi.
+- `GET /search/suggest` – automatinis užbaigimas.
+- Automatinė sinchronizacija su MongoDB pagal domeno įvykius (`subscribers/search.subscriber.ts`).
+- `npm run reindex` – pilnas perindeksavimas; automatinis perindeksavimas, jei indeksai tušti.
+- `docs/search.md`.
+
 ## [0.5.0] – Redis cache ir lyderių lentelės
 
 ### Pridėta
