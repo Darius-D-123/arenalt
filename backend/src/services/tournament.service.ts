@@ -142,6 +142,8 @@ export async function listTournaments(
     query.game = game._id;
   }
   if (filter.status?.length) query.status = { $in: filter.status };
+  // Juodraščiai viešame sąraše nerodomi
+  if (!filter.mine) query.status = { ...(query.status as object), $ne: 'draft' };
   if (filter.region) query.region = filter.region;
   if (filter.q) query.name = { $regex: escapeRegex(filter.q), $options: 'i' };
 

@@ -267,6 +267,7 @@ function buildQuery(type: SearchType, p: SearchParams): estypes.QueryDslQueryCon
   const filter: estypes.QueryDslQueryContainer[] = [];
   if (type === 'tournaments') {
     filter.push({ term: { visibility: 'public' } }); // privatūs turnyrai paieškoje nerodomi
+    filter.push({ bool: { must_not: { term: { status: 'draft' } } } }); // juodraščiai taip pat
     if (p.status?.length) filter.push({ terms: { status: p.status } });
     if (p.region) filter.push({ term: { region: p.region } });
     if (p.game) filter.push({ term: { gameSlug: p.game } });
@@ -386,8 +387,8 @@ export async function suggest(q: string) {
     query: {
       bool: {
         must: [{ multi_match: { query: q, type: 'bool_prefix', fields: ['name.suggest', 'name.suggest._2gram', 'name.suggest._3gram'] } }],
-        // Turnyrams – tik vieši
-        must_not: [{ term: { visibility: 'private' } }],
+        // Turnyrams – tik vieši ir ne juodraščiai
+        must_not: [{ term: { visibility: 'private' } }, { term: { status: 'draft' } }],
       },
     },
   });

@@ -12,6 +12,7 @@ interface TournamentLike {
   organizer: unknown;
   moderators?: unknown[];
   visibility?: string;
+  status?: string;
   inviteCode?: string | null;
   commentPolicy?: string;
 }
@@ -47,6 +48,8 @@ export async function isParticipant(tournamentId: unknown, userId?: string) {
 
 /** Privatų turnyrą mato personalas, dalyviai ir tie, kas turi kvietimo kodą */
 export async function canView(t: TournamentLike, viewer: Viewer, code?: string) {
+  // Juodraštį mato tik organizatorius, moderatoriai ir administratorius
+  if (t.status === 'draft') return isStaff(t, viewer);
   if (t.visibility !== 'private') return true;
   if (isStaff(t, viewer)) return true;
   if (code && t.inviteCode && code === t.inviteCode) return true;

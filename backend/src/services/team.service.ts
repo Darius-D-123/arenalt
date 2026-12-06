@@ -117,7 +117,7 @@ export async function getTeam(slugOrId: string, viewerId?: string) {
       .limit(20)
       .lean(),
     Match.find({ $or: [{ teamA: team._id }, { teamB: team._id }], status: 'completed', isBye: false })
-      .populate('teamA teamB', 'name tag slug')
+      .populate('teamA teamB winner', 'name tag slug')
       .populate('tournament', 'name slug')
       .sort({ completedAt: -1 })
       .limit(10)

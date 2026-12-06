@@ -7,7 +7,7 @@ export function overview() {
     const [users, teams, tournaments, live, upcoming, matchesPlayed, comments] = await Promise.all([
       User.estimatedDocumentCount(),
       Team.estimatedDocumentCount(),
-      Tournament.countDocuments({ visibility: 'public' }),
+      Tournament.countDocuments({ visibility: 'public', status: { $ne: 'draft' } }),
       Tournament.countDocuments({ visibility: 'public', status: 'in_progress' }),
       Tournament.countDocuments({ visibility: 'public', status: 'registration_open' }),
       Match.countDocuments({ status: 'completed', isBye: false }),

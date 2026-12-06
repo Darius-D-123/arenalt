@@ -218,9 +218,9 @@ export default function Reports() {
       </div>
 
       {overview.data && (
-        <Card title="Įvykiai pagal tipą (30 d.)">
+        <Card title={`Įvykiai pagal tipą (30 d.; heartbeat įvykių: ${(overview.data.byType.find((x) => x.type === 'session_heartbeat')?.events ?? 0).toLocaleString('lt-LT')})`}>
           <ResponsiveContainer width="100%" height={Math.max(200, overview.data.byType.length * 22)}>
-            <BarChart data={overview.data.byType} layout="vertical" margin={{ left: 60 }}>
+            <BarChart data={overview.data.byType.filter((x) => x.type !== 'session_heartbeat')} layout="vertical" margin={{ left: 60 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={GRID} />
               <XAxis type="number" />
               <YAxis type="category" dataKey="type" tick={{ fontSize: 11 }} width={140} />

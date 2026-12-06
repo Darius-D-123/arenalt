@@ -2,6 +2,23 @@
 
 Formatas pagal [Keep a Changelog](https://keepachangelog.com/), versijos pagal [SemVer](https://semver.org/).
 
+## [1.0.0] – Demonstraciniai duomenys, testai, dokumentacija
+
+### Pridėta
+- `npm run seed` – demonstraciniai duomenys: 164 vartotojai, 6 žaidimai, 46 komandos, 13 turnyrų visose būsenose
+  (baigti, vykstantys su ginču, registracija su patvirtinimu, privatus, juodraštis), mačai su kapitonų pranešimais,
+  komentarai, sekimai, skelbimai, ~335 000 analitikos įvykių per 90 dienų, Elasticsearch indeksai ir lyderių lentelės.
+- Demonstracinės paskyros: `admin`, `organizatorius`, `kapitonas`, `zaidejas`.
+- Vienetų testai (Vitest): tinklelio generavimas, „best of“ rezultatų validacija, vietos, amžiaus grupės.
+- Integraciniai testai (Supertest): autentifikacija, visa turnyro eiga, lygiagreti registracija su Redis užraktu, sesijos.
+- Galutinis README, `docs/demo-scenario.md` (3–4 min. demonstracija).
+
+### Pataisyta
+- Juodraščiai matomi tik organizatoriui ir moderatoriams (nerodomi sąrašuose, paieškoje ir detalėse).
+- Komandos puslapyje teisingai rodomi laimėti / pralaimėti mačai.
+- Raporte „Įvykiai pagal tipą“ heartbeat įvykiai rodomi atskirai, kad grafikas būtų įskaitomas.
+- Redis `dump.rdb` failai ignoruojami (`.gitignore`).
+
 ## [0.9.0] – Klientinė dalis (frontend)
 
 ### Pridėta
